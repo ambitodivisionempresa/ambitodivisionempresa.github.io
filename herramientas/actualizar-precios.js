@@ -1,6 +1,7 @@
 // ============================================================
-// Actualización automática de precios (corre todos los días a las 8 con el
-// Programador de tareas de Windows: tarea "Ambito - Actualizar lista de precios").
+// Actualización automática de precios: corre todos los días a las 8 en GitHub
+// (.github/workflows/actualizar-precios.yml), que baja el CSV del link de
+// OneDrive guardado en el secreto LISTA_CSV_URL y se lo pasa a este script.
 //
 // Lee el CSV de OneDrive (listapre;codigo;precio, precio SIN IVA) y actualiza
 // el precio de los productos que ya están publicados en productos.json.
