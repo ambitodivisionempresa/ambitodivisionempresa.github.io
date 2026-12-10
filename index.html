@@ -952,16 +952,17 @@ async function descargarLista() {
   btn.disabled = true; btn.textContent = 'Generando...';
   try {
     const X = await cargarXLSX();
-    const iva = conIva ? 'c/IVA' : 's/IVA';
-    const cab = ['Código', 'Detalle', 'Rubro', 'Estado', 'IVA %', `Precio lista ${iva}`];
-    if (hayDescuento()) cab.push(`Descuento %`, `Precio final ${iva}`);
+    // Siempre: precio de lista (sin IVA) y ese precio + 21% de IVA, para todos los productos
+    const cab = ['Código', 'Detalle', 'Rubro', 'Estado', 'Precio lista', 'Precio c/IVA 21%'];
+    if (hayDescuento()) cab.push('Descuento %', 'Precio final', 'Precio final c/IVA 21%');
     const filas = filtered.map(p => {
-      const f = [p.codigo, p.nombre, p.color, titulo(p.estado), r2((p.iva - 1) * 100), r2(base(p))];
-      if (hayDescuento()) f.push(dtoDe(p), r2(conDescuento(p)));
+      const sin = p.precio / p.iva;
+      const f = [p.codigo, p.nombre, p.color, titulo(p.estado), r2(sin), r2(sin * 1.21)];
+      if (hayDescuento()) { const fin = sin * (1 - dtoDe(p) / 100); f.push(dtoDe(p), r2(fin), r2(fin * 1.21)); }
       return f;
     });
     const ws = X.utils.aoa_to_sheet([cab, ...filas]);
-    ws['!cols'] = [{ wch: 10 }, { wch: 55 }, { wch: 28 }, { wch: 12 }, { wch: 7 }, { wch: 16 }, { wch: 11 }, { wch: 16 }];
+    ws['!cols'] = [{ wch: 10 }, { wch: 55 }, { wch: 28 }, { wch: 12 }, { wch: 14 }, { wch: 16 }, { wch: 11 }, { wch: 14 }, { wch: 20 }];
     ws['!autofilter'] = { ref: ws['!ref'] };
     const wb = X.utils.book_new();
     X.utils.book_append_sheet(wb, ws, 'Lista de precios');
