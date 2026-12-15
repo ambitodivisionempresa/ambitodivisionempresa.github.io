@@ -331,7 +331,6 @@
     <div class="cart-disclaimer">Presupuesto orientativo. Precios sujetos a confirmación y disponibilidad de stock.</div>
     <button class="cart-send-btn" id="shareBtn" onclick="compartirExcel()"><svg viewBox="0 0 24 24" id="waIcon2"></svg>Compartir Excel por WhatsApp</button>
     <div class="cart-actions">
-      <button class="cart-sec-btn" onclick="descargarPDF()">⬇ PDF</button>
       <button class="cart-sec-btn" onclick="descargarPresupuesto()">⬇ Excel</button>
       <button class="cart-sec-btn hidden" id="sendVendBtn" onclick="enviarAlVendedor()">Enviar al vendedor</button>
     </div>
@@ -766,7 +765,7 @@ function textoPresupuesto() {
 }
 
 // ============================================================
-// PDF del presupuesto (jsPDF se carga recién al usarlo)
+// Carga de librerías y logo
 // ============================================================
 function cargarScript(src) {
   return new Promise((ok, mal) => {
@@ -775,15 +774,7 @@ function cargarScript(src) {
     document.head.appendChild(s);
   });
 }
-let pdfLib = null;
-function cargarPDF() {
-  if (!pdfLib) pdfLib = cargarScript('https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js')
-    .then(() => cargarScript('https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js'))
-    .then(() => window.jspdf.jsPDF)
-    .catch(e => { pdfLib = null; throw e; });
-  return pdfLib;
-}
-// El logo es SVG: lo pasamos a PNG para poder meterlo en el PDF
+// El logo es SVG: lo pasamos a PNG para poder meterlo en el Excel
 let logoPNG = null;
 function logoComoPNG() {
   if (logoPNG) return logoPNG;
@@ -801,82 +792,6 @@ function logoComoPNG() {
   });
   return logoPNG;
 }
-const nombrePDF = () => `Presupuesto Ambito ${fechaArchivo()}.pdf`;
-
-async function generarPDF() {
-  const b = calcularPresupuesto();
-  const [jsPDF, logo] = await Promise.all([cargarPDF(), logoComoPNG()]);
-  const doc = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
-  const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight();
-  const iva = conIva ? 'c/IVA' : 's/IVA';
-  const $$ = n => '$ ' + Math.round(n).toLocaleString('es-AR');
-
-  // Encabezado negro con logo y línea amarilla
-  doc.setFillColor(0, 0, 0); doc.rect(0, 0, W, 30, 'F');
-  doc.setFillColor(255, 209, 0); doc.rect(0, 30, W, 1.6, 'F');
-  if (logo) doc.addImage(logo, 'JPEG', 14, 9, 83, 12); else { doc.setTextColor(255, 209, 0); doc.setFontSize(18); doc.text(CONFIG.empresa, 14, 18); }
-  doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(16);
-  doc.text('PRESUPUESTO', W - 14, 15, { align: 'right' });
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(200, 200, 200);
-  doc.text('Fecha: ' + new Date().toLocaleDateString('es-AR'), W - 14, 21, { align: 'right' });
-  if (fechaLista) doc.text('Lista de precios al ' + fechaLista, W - 14, 25.5, { align: 'right' });
-
-  doc.setTextColor(63, 63, 63); doc.setFontSize(9);
-  let y0 = 39;
-  if (cliente) {
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(0, 0, 0);
-    doc.text(`Cliente: ${cliente.nombre}`, 14, y0);
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(63, 63, 63);
-    doc.text(`CUIT ${cuitFmt(cliente.cuit)}`, W - 14, y0, { align: 'right' });
-    y0 += 6;
-  }
-  doc.text(`Precios en pesos ${iva}${hayDescuento() ? ` — ${etiquetaDto().toLowerCase()}` : ''}`, 14, y0);
-
-  doc.autoTable({
-    startY: y0 + 4,
-    head: [['Código', 'Detalle', 'Cant.', `P. unitario`, `Subtotal`]],
-    body: b.items.map(i => [i.p.codigo, i.p.nombre, i.qty, i.p.precio ? $$(i.unit) : 'Consultar', i.p.precio ? $$(i.sub) : 'Consultar']),
-    theme: 'grid',
-    styles: { font: 'helvetica', fontSize: 8.5, cellPadding: 2.2, textColor: [17, 17, 17], lineColor: [226, 226, 226], lineWidth: .2 },
-    headStyles: { fillColor: [0, 0, 0], textColor: [255, 209, 0], fontStyle: 'bold' },
-    alternateRowStyles: { fillColor: [248, 248, 248] },
-    columnStyles: { 0: { cellWidth: 20 }, 2: { cellWidth: 14, halign: 'center' }, 3: { cellWidth: 28, halign: 'right' }, 4: { cellWidth: 30, halign: 'right', fontStyle: 'bold' } },
-    margin: { left: 14, right: 14 },
-  });
-
-  // Totales
-  let y = doc.lastAutoTable.finalY + 6;
-  if (y > H - 40) { doc.addPage(); y = 20; }
-  doc.setFontSize(9.5); doc.setTextColor(63, 63, 63); doc.setFont('helvetica', 'normal');
-  if (b.totalLista - b.total > 0.5) {
-    doc.text('Subtotal lista', W - 50, y, { align: 'right' }); doc.text($$(b.totalLista), W - 14, y, { align: 'right' }); y += 5.5;
-    doc.setTextColor(31, 157, 72);
-    doc.text(etiquetaDto(), W - 50, y, { align: 'right' }); doc.text('- ' + $$(b.totalLista - b.total), W - 14, y, { align: 'right' }); y += 4;
-  }
-  doc.setFillColor(255, 209, 0); doc.roundedRect(W - 90, y, 76, 11, 2, 2, 'F');
-  doc.setTextColor(0, 0, 0); doc.setFont('helvetica', 'bold'); doc.setFontSize(12);
-  doc.text(`TOTAL ${iva}`, W - 86, y + 7.3); doc.text($$(b.total), W - 17, y + 7.3, { align: 'right' });
-  if (b.sinPrecio) { doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(120); doc.text('Hay productos con precio a consultar.', W - 14, y + 16, { align: 'right' }); }
-
-  // Pie en todas las páginas
-  const pags = doc.getNumberOfPages();
-  for (let i = 1; i <= pags; i++) {
-    doc.setPage(i);
-    doc.setDrawColor(255, 209, 0); doc.setLineWidth(.6); doc.line(14, H - 16, W - 14, H - 16);
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(120);
-    doc.text('Presupuesto orientativo, no constituye oferta vinculante. Precios sujetos a confirmación y disponibilidad de stock.', 14, H - 11);
-    doc.text(`${CONFIG.empresa} · ${location.host}`, 14, H - 7);
-    doc.text(`Página ${i} de ${pags}`, W - 14, H - 7, { align: 'right' });
-  }
-  return doc;
-}
-
-async function descargarPDF() {
-  if (!Object.keys(cart).length) return;
-  try { (await generarPDF()).save(nombrePDF()); }
-  catch (e) { toast('No se pudo generar el PDF. Revisá tu conexión.'); }
-}
-
 // ============================================================
 // Excel del presupuesto para compartir: se lee normal, pero para modificarlo pide clave.
 // Acá va solo el hash de la clave (este código es público): nunca escribir la clave en el repo.
