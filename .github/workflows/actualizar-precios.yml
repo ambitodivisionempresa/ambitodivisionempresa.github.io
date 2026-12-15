@@ -1,11 +1,12 @@
-# Todos los días a las 8 (hora Argentina = 11:00 UTC) baja el CSV de precios
+# Dos veces por hora, de 5 a 20 (hora Argentina = 8 a 23 UTC), baja el CSV de precios
 # de OneDrive (link guardado en el secreto LISTA_CSV_URL) y, si cambió algún
-# precio, actualiza productos.json y lo publica (Netlify despliega solo).
+# precio, actualiza productos.json y lo publica en GitHub Pages, de donde lo lee la página.
+# Son muchas corridas porque GitHub atrasa o saltea las programadas; si no hay cambios no hace nada.
 name: Actualizar precios
 
 on:
   schedule:
-    - cron: '0 11 * * *'
+    - cron: '17,47 8-23 * * *'
   workflow_dispatch:        # botón "Run workflow" para correrlo a mano
 
 permissions:

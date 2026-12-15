@@ -1,5 +1,5 @@
 // ============================================================
-// Actualización automática de precios: corre todos los días a las 8 en GitHub
+// Actualización automática de precios: corre varias veces por día en GitHub
 // (.github/workflows/actualizar-precios.yml), que baja el CSV del link de
 // OneDrive guardado en el secreto LISTA_CSV_URL y se lo pasa a este script.
 //
@@ -7,7 +7,7 @@
 // el precio de los productos que ya están publicados en productos.json.
 // Los códigos del CSV que no están en la página se ignoran (el CSV no trae
 // detalle, rubro ni estado). Si cambió algún precio: pone la fecha de hoy,
-// hace commit y push → Netlify publica solo.
+// hace commit y push → GitHub Pages publica, y la página de Netlify lee de ahí.
 //
 // Uso manual:  node herramientas/actualizar-precios.js ["ruta al CSV"] [--sin-push]
 // ============================================================
@@ -29,6 +29,14 @@ const anotar = msg => {
   const linea = `[${ahora.toLocaleString('es-AR')}] ${msg}`;
   console.log(linea);
   fs.appendFileSync(log, linea + '\n');
+};
+// La página de Netlify lee los precios de GitHub, así que un cambio de precios no necesita
+// publicarse ahí (cada publicación gasta créditos). Solo se deja publicar si Netlify todavía
+// tiene la versión vieja de la página, la que no sabe leer de GitHub.
+const netlifyAlDia = () => {
+  try {
+    return execFileSync('curl', ['-sSfL', '--max-time', '30', 'https://listaambitodivisionempresa.netlify.app/'], { encoding: 'utf8' }).includes('datosGitHub');
+  } catch (e) { return false; }
 };
 const git = (...a) => execFileSync('git', a, { cwd: repo, encoding: 'utf8' }).trim();
 
@@ -63,7 +71,7 @@ try {
 
   git('pull', '-q', '--rebase', '--autostash', 'origin', 'main');
   git('add', 'productos.json');
-  git('commit', '-q', '-m', `${resumen}\n\nActualización automática diaria.`);
+  git('commit', '-q', '-m', `${resumen}${netlifyAlDia() ? ' [skip netlify]' : ''}\n\nActualización automática.`);
   git('push', '-q', 'origin', 'main');
   anotar(`${resumen} · ${sinPrecio} productos de la página no figuran en el CSV · publicado`);
 } catch (e) {

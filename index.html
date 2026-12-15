@@ -352,7 +352,10 @@
 const CONFIG = {
   empresa: 'Ámbito División Empresas',         // nombre que aparece en el header y en WhatsApp
   logo: 'logo.svg',                   // si queda vacío se muestra el nombre en texto
-  datos: 'productos.json',            // catálogo
+  // Catálogo: siempre se lee de GitHub, que publica los precios nuevos gratis y sin límite
+  // (cada publicación en Netlify gasta créditos). Si GitHub no responde, usa la copia del sitio.
+  datosGitHub: 'https://santirecio93.github.io/AMBITO-DIVISION-EMPRESA/productos.json',
+  datos: 'productos.json',
   vendedores: 'vendedores.txt',       // CODIGO,TELEFONO por línea
   iva: 1.21,
   preciosConIva: false,               // ¿la columna PRECIO del Excel ya incluye IVA? true = sí, false = no
@@ -512,8 +515,10 @@ document.title = CONFIG.empresa + ' — Lista de Precios Mayoristas';
 // ============================================================
 // Datos
 // ============================================================
-fetch(CONFIG.datos + '?r=2', { cache: 'no-cache' })
-  .then(r => r.ok ? r.json() : Promise.reject())
+const bajarCatalogo = url => fetch(url + '?r=2', { cache: 'no-cache' }).then(r => r.ok ? r.json() : Promise.reject());
+(location.hostname.endsWith('github.io')
+  ? bajarCatalogo(CONFIG.datos)
+  : bajarCatalogo(CONFIG.datosGitHub).catch(() => bajarCatalogo(CONFIG.datos)))
   .then(data => {
     fechaLista = data.fecha || '';
     if (data.fecha) $('dateBadge').textContent = 'Lista al ' + data.fecha; else $('dateBadge').remove();
