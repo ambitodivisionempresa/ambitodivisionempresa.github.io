@@ -329,7 +329,7 @@
     <div class="cart-dto-line" id="cartDtoLine"></div>
     <div class="cart-total"><span class="cart-total-label" id="cartTotalLabel">Total</span><span class="cart-total-value" id="cartTotalValue">$0</span></div>
     <div class="cart-disclaimer">Presupuesto orientativo. Precios sujetos a confirmación y disponibilidad de stock.</div>
-    <button class="cart-send-btn" id="shareBtn" onclick="compartirPDF()"><svg viewBox="0 0 24 24" id="waIcon2"></svg>Compartir PDF por WhatsApp</button>
+    <button class="cart-send-btn" id="shareBtn" onclick="compartirExcel()"><svg viewBox="0 0 24 24" id="waIcon2"></svg>Compartir Excel por WhatsApp</button>
     <div class="cart-actions">
       <button class="cart-sec-btn" onclick="descargarPDF()">⬇ PDF</button>
       <button class="cart-sec-btn" onclick="descargarPresupuesto()">⬇ Excel</button>
@@ -712,7 +712,7 @@ function restaurarCarrito() {
   updateBadge();
 }
 const updateBadge = () => { $('cartBadge').textContent = Object.values(cart).reduce((s, c) => s + c.qty, 0); guardarCarrito(); };
-function openCart() { renderCart(); pendiente = null; cargarPDF().catch(() => {}); logoComoPNG(); $('cartOverlay').style.display = 'block'; $('cartPanel').style.display = 'flex'; document.querySelector('.fab-group').style.visibility = 'hidden'; document.body.style.overflow = 'hidden'; }
+function openCart() { renderCart(); pendiente = null; cargarExcelJS().catch(() => {}); logoComoPNG(); $('cartOverlay').style.display = 'block'; $('cartPanel').style.display = 'flex'; document.querySelector('.fab-group').style.visibility = 'hidden'; document.body.style.overflow = 'hidden'; }
 function closeCart() { $('cartOverlay').style.display = 'none'; $('cartPanel').style.display = 'none'; document.querySelector('.fab-group').style.visibility = ''; document.body.style.overflow = ''; }
 function clearCart() { const cods = Object.keys(cart); for (const k of cods) delete cart[k]; updateBadge(); renderCart(); cods.forEach(refreshCard); }
 function changeQty(cod, d) { if (cart[cod]) listQty(cod, d); }
@@ -830,7 +830,7 @@ async function generarPDF() {
     doc.text(`CUIT ${cuitFmt(cliente.cuit)}`, W - 14, y0, { align: 'right' });
     y0 += 6;
   }
-  doc.text(`Precios en pesos ${iva}${hayDescuento() ? ` — ${etiquetaDto().toLowerCase()} aplicada` : ''}`, 14, y0);
+  doc.text(`Precios en pesos ${iva}${hayDescuento() ? ` — ${etiquetaDto().toLowerCase()}` : ''}`, 14, y0);
 
   doc.autoTable({
     startY: y0 + 4,
@@ -877,43 +877,142 @@ async function descargarPDF() {
   catch (e) { toast('No se pudo generar el PDF. Revisá tu conexión.'); }
 }
 
-// Comparte el PDF: en el celular abre el menú "Compartir" (elegís WhatsApp y el contacto).
-// Si el navegador no puede compartir archivos, lo descarga y abre WhatsApp para adjuntarlo.
-const SHARE_LABEL = 'Compartir PDF por WhatsApp';
-let pendiente = null;   // PDF ya generado, esperando un segundo toque (iPhone)
-const setShareLabel = t => { $('shareBtn').lastChild.textContent = t; };
+// ============================================================
+// Excel del presupuesto para compartir: se lee normal, pero para modificarlo pide clave.
+// Acá va solo el hash de la clave (este código es público): nunca escribir la clave en el repo.
+// ============================================================
+const PROTECCION = {
+  sheet: true, objects: true, scenarios: true,
+  algorithmName: 'SHA-512', spinCount: 100000,
+  saltValue: '3u1fij30hEG3XpvIDlBtrA==',
+  hashValue: '5F+sdn9XyOdwJbtmgOjbXkeO6mGV/4p3mKwkg/st85nEkkQXoGttRdu5x9BAsQFiVKVtIGRWzsoL0kz1A/AofQ==',
+};
+const MIME_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const nombreExcel = () => `Presupuesto Ambito ${fechaArchivo()}.xlsx`;
+let excelLib = null;
+function cargarExcelJS() {
+  if (!excelLib) excelLib = cargarScript('https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js')
+    .then(() => window.ExcelJS)
+    .catch(e => { excelLib = null; throw e; });
+  return excelLib;
+}
 
-async function compartirPDF() {
+async function generarExcelProtegido() {
+  const b = calcularPresupuesto();
+  const [ExcelJS, logo] = await Promise.all([cargarExcelJS(), logoComoPNG()]);
+  const iva = conIva ? 'c/IVA' : 's/IVA';
+  const wb = new ExcelJS.Workbook();
+  wb.creator = CONFIG.empresa;
+  const ws = wb.addWorksheet('Presupuesto', {
+    views: [{ showGridLines: false }],
+    pageSetup: { paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0 },
+  });
+  ws.columns = [{ width: 12 }, { width: 58 }, { width: 11 }, { width: 22 }, { width: 20 }];
+  const relleno = argb => ({ type: 'pattern', pattern: 'solid', fgColor: { argb } });
+  const NEGRO = 'FF000000', AMARILLO = 'FFFFD100', PESOS = '"$" #,##0.00';
+  const linea = { style: 'thin', color: { argb: 'FFE2E2E2' } };
+  const borde = { top: linea, left: linea, bottom: linea, right: linea };
+
+  // Encabezado negro con logo
+  const enc = ws.addRow(['', '', '', '', 'PRESUPUESTO']);
+  enc.height = 48;
+  for (let c = 1; c <= 5; c++) {
+    enc.getCell(c).fill = relleno(NEGRO);
+    enc.getCell(c).border = { bottom: { style: 'thick', color: { argb: AMARILLO } } };
+  }
+  enc.getCell(5).font = { bold: true, size: 14, color: { argb: 'FFFFFFFF' } };
+  enc.getCell(5).alignment = { horizontal: 'right', vertical: 'middle' };
+  if (logo) ws.addImage(wb.addImage({ base64: logo, extension: 'jpeg' }), { tl: { col: 0.15, row: 0.25 }, ext: { width: 235, height: 34 } });
+  else { enc.getCell(1).value = CONFIG.empresa; enc.getCell(1).font = { bold: true, size: 14, color: { argb: AMARILLO } }; }
+
+  ws.addRow(['Fecha: ' + new Date().toLocaleDateString('es-AR') + (fechaLista ? ' — Lista de precios al ' + fechaLista : '')]);
+  if (cliente) ws.addRow([`Cliente: ${cliente.nombre} — CUIT ${cuitFmt(cliente.cuit)}`]).font = { bold: true };
+  ws.addRow([`Precios en pesos ${iva}${hayDescuento() ? ` — ${etiquetaDto().toLowerCase()}` : ''}`]);
+  ws.addRow([]);
+
+  const cab = ws.addRow(['Código', 'Detalle', 'Cantidad', `Precio unitario ${iva}`, `Subtotal ${iva}`]);
+  cab.eachCell((c, n) => {
+    c.fill = relleno(NEGRO); c.font = { bold: true, color: { argb: AMARILLO } };
+    c.alignment = { horizontal: n < 3 ? 'left' : n === 3 ? 'center' : 'right' };
+  });
+  b.items.forEach((i, k) => {
+    const hay = i.p.precio;
+    const f = ws.addRow([i.p.codigo, i.p.nombre, i.qty, hay ? r2(i.unit) : 'Consultar', hay ? r2(i.sub) : 'Consultar']);
+    f.eachCell((c, n) => {
+      c.border = borde;
+      if (k % 2) c.fill = relleno('FFF8F8F8');
+      c.alignment = { vertical: 'middle', wrapText: n === 2, horizontal: n < 3 ? 'left' : n === 3 ? 'center' : 'right' };
+      if (n > 3) c.numFmt = PESOS;
+    });
+    f.getCell(5).font = { bold: true };
+  });
+  ws.addRow([]);
+  const total = (t, n, fuente, fondo) => {
+    const f = ws.addRow(['', '', '', t, r2(n)]);
+    for (const c of [f.getCell(4), f.getCell(5)]) { c.font = fuente; c.alignment = { horizontal: 'right', vertical: 'middle' }; if (fondo) c.fill = relleno(fondo); }
+    f.getCell(5).numFmt = PESOS;
+    return f;
+  };
+  if (b.totalLista - b.total > 0.5) {
+    total('Subtotal lista', b.totalLista, {});
+    total(etiquetaDto(), -(b.totalLista - b.total), { color: { argb: 'FF1F9D48' } });
+  }
+  total(`TOTAL ${iva}`, b.total, { bold: true, size: 13 }, AMARILLO).height = 24;
+  const gris = { size: 9, color: { argb: 'FF787878' } };
+  ws.addRow([]);
+  if (b.sinPrecio) ws.addRow(['Hay productos con precio a consultar.']).font = gris;
+  ws.addRow(['Presupuesto orientativo, no constituye oferta vinculante. Precios sujetos a confirmación y disponibilidad de stock.']).font = gris;
+  ws.addRow([`${CONFIG.empresa} · ${location.host}`]).font = gris;
+
+  ws.sheetProtection = { ...PROTECCION };
+  return new File([await wb.xlsx.writeBuffer()], nombreExcel(), { type: MIME_XLSX });
+}
+
+function bajarArchivo(file) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(file); a.download = file.name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+
+// iPhone (Safari): abre el menú "Compartir" con el Excel (elegís WhatsApp y el contacto).
+// Chrome y similares (Android y PC) no permiten compartir .xlsx desde una página:
+// ahí se descarga y se abre WhatsApp para adjuntarlo.
+const SHARE_LABEL = 'Compartir Excel por WhatsApp';
+let pendiente = null;   // Excel ya generado, esperando un segundo toque (iPhone)
+const setShareLabel = t => { $('shareBtn').lastChild.textContent = t; };
+const puedeCompartir = file => !/Chrome\//.test(navigator.userAgent) && !!navigator.canShare && navigator.canShare({ files: [file] });
+
+function descargarYAbrirWhatsApp(data) {
+  bajarArchivo(data.files[0]);
+  toast('Excel descargado. Adjuntalo en el chat de WhatsApp 📎');
+  setTimeout(() => open('https://wa.me/?text=' + encodeURIComponent(data.text + ' (te adjunto el Excel)'), '_blank'), 800);
+}
+
+async function compartirExcel() {
   if (!Object.keys(cart).length) return;
-  // Segundo toque: el PDF ya está listo, se comparte en el acto
+  // Segundo toque: el Excel ya está listo, se comparte en el acto
   if (pendiente) {
     const p = pendiente; pendiente = null; setShareLabel(SHARE_LABEL);
-    try { await navigator.share(p); } catch (e) {}
+    try { await navigator.share(p); } catch (e) { if (e.name !== 'AbortError') descargarYAbrirWhatsApp(p); }
     return;
   }
   const btn = $('shareBtn');
-  btn.disabled = true; setShareLabel('Generando PDF...');
+  btn.disabled = true; setShareLabel('Generando Excel...');
   try {
-    const doc = await generarPDF();
-    const file = new File([doc.output('blob')], nombrePDF(), { type: 'application/pdf' });
     const b = calcularPresupuesto();
-    const texto = `Presupuesto ${CONFIG.empresa} — Total ${fmt(b.total)} ${conIva ? 'c/IVA' : 's/IVA'}`;
-    const data = { files: [file], title: nombrePDF(), text: texto };
+    const file = await generarExcelProtegido();
+    const data = { files: [file], title: file.name, text: `Presupuesto ${CONFIG.empresa} — Total ${fmt(b.total)} ${conIva ? 'c/IVA' : 's/IVA'}` };
     setShareLabel(SHARE_LABEL);
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      try { await navigator.share(data); }
-      catch (e) {
-        if (e.name === 'NotAllowedError') { pendiente = data; setShareLabel('PDF listo — tocá para compartir'); }
-        else if (e.name !== 'AbortError') throw e;
-      }
-    } else {
-      doc.save(nombrePDF());
-      toast('PDF descargado. Adjuntalo en el chat de WhatsApp 📎');
-      setTimeout(() => open('https://wa.me/?text=' + encodeURIComponent(texto + ' (te adjunto el PDF)'), '_blank'), 800);
+    if (!puedeCompartir(file)) return descargarYAbrirWhatsApp(data);
+    try { await navigator.share(data); }
+    catch (e) {
+      if (e.name === 'NotAllowedError') { pendiente = data; setShareLabel('Excel listo — tocá para compartir'); }
+      else if (e.name !== 'AbortError') throw e;
     }
   } catch (e) {
     setShareLabel(SHARE_LABEL);
-    toast('No se pudo generar el PDF. Revisá tu conexión.');
+    toast('No se pudo generar el Excel. Revisá tu conexión.');
   } finally {
     btn.disabled = false;
   }
