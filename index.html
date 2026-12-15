@@ -128,7 +128,7 @@
   .fab:active, .fab-wa:active, .fab-cart:active { transform:scale(.9); }
   .fab { background:#000; color:var(--amarillo); width:44px; height:44px; font-size:20px; font-weight:700; box-shadow:0 4px 16px rgba(0,0,0,.3); }
   .fab-wa { background:#25D366; width:48px; height:48px; box-shadow:0 4px 16px rgba(37,211,102,.4); }
-  .fab-wa svg, .cart-send-btn svg { width:24px; height:24px; fill:#fff; }
+  .fab-wa svg { width:24px; height:24px; fill:#fff; }
   .fab-cart { background:var(--amarillo); color:#000; width:52px; height:52px; font-size:22px; position:relative; box-shadow:0 4px 16px rgba(0,0,0,.2); }
   .cart-badge { position:absolute; top:-4px; right:-4px; background:#e53935; color:#fff; font-size:10px; font-weight:800; border-radius:10px; min-width:20px; height:20px; display:flex; align-items:center; justify-content:center; padding:0 4px; font-family:inherit; }
 
@@ -157,10 +157,7 @@
   .cart-total-label { font-size:14px; font-weight:700; color:var(--text2); }
   .cart-total-value { font-size:20px; font-weight:800; }
   .cart-disclaimer { font-size:10px; color:var(--text3); font-weight:600; text-align:center; margin-bottom:10px; line-height:1.4; }
-  .cart-send-btn { width:100%; padding:14px; background:#25D366; color:#fff; border:none; border-radius:var(--pill); font-family:inherit; font-size:15px; font-weight:800; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px; }
-  .cart-actions { display:flex; gap:8px; margin-top:8px; }
-  .cart-sec-btn { flex:1; padding:11px 10px; background:#fff; color:#000; border:1.5px solid #000; border-radius:var(--pill); font-family:inherit; font-size:13px; font-weight:700; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; }
-  .cart-sec-btn:hover { background:var(--amarillo); border-color:var(--amarillo); }
+  .cart-send-btn { width:100%; padding:14px; background:var(--amarillo); color:#000; border:none; border-radius:var(--pill); font-family:inherit; font-size:15px; font-weight:800; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px; }
   .cart-dto-line { display:flex; justify-content:space-between; font-size:12px; color:var(--green); font-weight:700; margin-bottom:4px; }
   .cart-item-unit { font-size:11px; color:var(--text3); font-weight:500; text-align:right; }
 
@@ -191,6 +188,14 @@
   .cond-tabla td { padding:8px 4px; border-bottom:1px solid var(--border); }
   .cond-tabla td:last-child { text-align:right; font-weight:800; color:var(--green); }
   .cli-salir { width:100%; padding:12px; background:#000; color:#fff; border:none; border-radius:var(--pill); font-family:inherit; font-size:14px; font-weight:700; cursor:pointer; }
+  .zoho-form { display:flex; flex-direction:column; gap:8px; }
+  .zoho-form input { width:100%; text-align:center; border:1.5px solid var(--border); border-radius:var(--pill); padding:10px 14px; font-family:inherit; font-size:16px; }
+  .zoho-form input:focus { outline:none; border-color:#000; }
+  .zoho-form button:disabled { opacity:.7; cursor:default; }
+  .zoho-msg { font-size:12px; line-height:1.4; text-align:center; margin-top:6px; color:var(--text2); }
+  .zoho-msg:empty { display:none; }
+  .zoho-msg.ok { color:#1f7a3d; font-weight:700; }
+  .zoho-msg.mal { color:#c62828; font-weight:700; }
   .toast { position:fixed; left:50%; bottom:150px; transform:translateX(-50%); background:#000; color:#fff; border-left:4px solid var(--amarillo); padding:10px 16px; border-radius:10px; font-size:13px; font-weight:500; z-index:10001; box-shadow:0 6px 20px rgba(0,0,0,.3); animation:fadeIn .2s; }
 
   .legal-overlay { position:fixed; inset:0; background:rgba(0,0,0,.55); backdrop-filter:blur(6px); z-index:10000; display:flex; align-items:center; justify-content:center; padding:16px; animation:fadeIn .3s ease; }
@@ -329,12 +334,11 @@
     <div class="cart-dto-line" id="cartDtoLine"></div>
     <div class="cart-total"><span class="cart-total-label" id="cartTotalLabel">Total</span><span class="cart-total-value" id="cartTotalValue">$0</span></div>
     <div class="cart-disclaimer">Presupuesto orientativo. Precios sujetos a confirmación y disponibilidad de stock.</div>
-    <button class="cart-send-btn" id="shareBtn" onclick="compartirPDF()"><svg viewBox="0 0 24 24" id="waIcon2"></svg>Compartir PDF por WhatsApp</button>
-    <div class="cart-actions">
-      <button class="cart-sec-btn" onclick="descargarPDF()">⬇ PDF</button>
-      <button class="cart-sec-btn" onclick="descargarPresupuesto()">⬇ Excel</button>
-      <button class="cart-sec-btn hidden" id="sendVendBtn" onclick="enviarAlVendedor()">Enviar al vendedor</button>
-    </div>
+    <form class="zoho-form" id="zohoForm" onsubmit="enviarAZoho(event)">
+      <input type="text" id="zohoNro" inputmode="numeric" maxlength="16" autocomplete="off" placeholder="N.º de cliente o CUIT/CUIL" aria-label="Número de cliente o CUIT/CUIL">
+      <button type="submit" class="cart-send-btn" id="zohoBtn">Enviar para aprobación</button>
+    </form>
+    <div class="zoho-msg" id="zohoMsg" role="status"></div>
   </div>
 </div>
 
@@ -368,7 +372,7 @@ const CONFIG = {
 };
 
 const WA_PATH = 'M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z';
-['waIcon1','waIcon2'].forEach(id => document.getElementById(id).innerHTML = `<path d="${WA_PATH}"/>`);
+document.getElementById('waIcon1').innerHTML = `<path d="${WA_PATH}"/>`;
 
 // ============================================================
 // Estado
@@ -671,7 +675,6 @@ addEventListener('scroll', () => {
       if (cod.toUpperCase() !== id) continue;
       vendedorTel = tel.replace(/\D/g, '');
       $('fabWa').style.display = 'flex';
-      $('sendVendBtn').classList.remove('hidden');
       break;
     }
   }).catch(() => {});
@@ -691,7 +694,7 @@ function setQty(cod, v) {
   if (n === 0) delete cart[cod];
   else if (cart[cod]) cart[cod].qty = n;
   else { const p = ALL.find(x => x.codigo === cod); if (!p) return; cart[cod] = { p, qty: n }; }
-  if (typeof pendiente !== 'undefined' && pendiente) { pendiente = null; setShareLabel(SHARE_LABEL); }
+  if (typeof ZOHO !== 'undefined') reiniciarZoho();
   updateBadge();
   refreshCard(cod);
   if ($('cartPanel').style.display === 'flex') renderCart();
@@ -712,7 +715,7 @@ function restaurarCarrito() {
   updateBadge();
 }
 const updateBadge = () => { $('cartBadge').textContent = Object.values(cart).reduce((s, c) => s + c.qty, 0); guardarCarrito(); };
-function openCart() { renderCart(); pendiente = null; cargarPDF().catch(() => {}); logoComoPNG(); $('cartOverlay').style.display = 'block'; $('cartPanel').style.display = 'flex'; document.querySelector('.fab-group').style.visibility = 'hidden'; document.body.style.overflow = 'hidden'; }
+function openCart() { renderCart(); reiniciarZoho(); $('cartOverlay').style.display = 'block'; $('cartPanel').style.display = 'flex'; document.querySelector('.fab-group').style.visibility = 'hidden'; document.body.style.overflow = 'hidden'; }
 function closeCart() { $('cartOverlay').style.display = 'none'; $('cartPanel').style.display = 'none'; document.querySelector('.fab-group').style.visibility = ''; document.body.style.overflow = ''; }
 function clearCart() { const cods = Object.keys(cart); for (const k of cods) delete cart[k]; updateBadge(); renderCart(); cods.forEach(refreshCard); }
 function changeQty(cod, d) { if (cart[cod]) listQty(cod, d); }
@@ -750,177 +753,59 @@ function renderCart() {
   $('cartTotalValue').textContent = fmt(b.total);
 }
 
-function textoPresupuesto() {
-  const b = calcularPresupuesto();
-  const hoy = new Date().toLocaleDateString('es-AR');
-  const lines = b.items.map(({ p, qty, unit, sub }) =>
-    `• ${qty} x ${p.nombre} [${p.codigo}]\n   ${p.precio ? (qty > 1 ? fmt(unit) + ' c/u = ' : '') + fmt(sub) : 'Precio a consultar'}`);
-  let msg = `*Presupuesto — ${CONFIG.empresa}*\n${hoy}\n`;
-  if (cliente) msg += `Cliente: ${cliente.nombre} (CUIT ${cuitFmt(cliente.cuit)})\n`;
-  msg += `\n${lines.join('\n')}\n\n`;
-  if (b.totalLista - b.total > 0.5) msg += `Subtotal lista: ${fmt(b.totalLista)}\n${etiquetaDto()}: −${fmt(b.totalLista - b.total)}\n`;
-  msg += `*TOTAL: ${fmt(b.total)}* ${conIva ? 'c/IVA' : 's/IVA'}`;
-  if (b.sinPrecio) msg += `\n(Hay productos con precio a consultar)`;
-  msg += `\n\n_Presupuesto orientativo. Precios sujetos a confirmación y stock._`;
-  return msg;
-}
-
 // ============================================================
-// PDF del presupuesto (jsPDF se carga recién al usarlo)
+// Envío a Zoho: entra por el formulario web "Presupuesto lista web" al módulo Pedidos web
+// y Zoho crea el Presupuesto "Pendiente de aprobación" a nombre del vendedor del cliente.
+// Los valores de abajo son los del formulario público (no son claves).
 // ============================================================
-function cargarScript(src) {
-  return new Promise((ok, mal) => {
-    const s = document.createElement('script');
-    s.src = src; s.onload = ok; s.onerror = mal;
-    document.head.appendChild(s);
-  });
-}
-let pdfLib = null;
-function cargarPDF() {
-  if (!pdfLib) pdfLib = cargarScript('https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js')
-    .then(() => cargarScript('https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js'))
-    .then(() => window.jspdf.jsPDF)
-    .catch(e => { pdfLib = null; throw e; });
-  return pdfLib;
-}
-// El logo es SVG: lo pasamos a PNG para poder meterlo en el PDF
-let logoPNG = null;
-function logoComoPNG() {
-  if (logoPNG) return logoPNG;
-  logoPNG = new Promise(ok => {
-    const img = new Image();
-    img.onload = () => {
-      const c = document.createElement('canvas'); c.width = 332 * 3; c.height = 48 * 3;
-      const ctx = c.getContext('2d');
-      ctx.fillStyle = '#000'; ctx.fillRect(0, 0, c.width, c.height);   // fondo negro como el encabezado
-      ctx.drawImage(img, 0, 0, c.width, c.height);
-      ok(c.toDataURL('image/jpeg', 0.9));
-    };
-    img.onerror = () => ok(null);
-    img.src = CONFIG.logo;
-  });
-  return logoPNG;
-}
-const nombrePDF = () => `Presupuesto Ambito ${fechaArchivo()}.pdf`;
+const ZOHO = {
+  url: 'https://crm.zoho.com/crm/WebForm',
+  campos: {
+    xnQsjsdp: '792ec56939de3a69ed1d7d01ad6fe7ec0081ac90290e481b00593dc4ba35ebdb',
+    xmIwtLD: 'ea8e5bd326b0ca11545287b6484f70603f1dc8626e178e8cace61990d046aabe2e854dcd9191d6bbfe330976ec5be977',
+    actionType: 'Q3VzdG9tTW9kdWxlOQ==', returnURL: 'https://ambitodivisionempresa.github.io', zc_gad: '', aG9uZXlwb3Q: '', wFaTrisJS: 'true',
+  },
+  maxProductos: 150,
+};
+function mensajeZoho(t, clase = '') { $('zohoMsg').textContent = t; $('zohoMsg').className = 'zoho-msg ' + clase; }
+function reiniciarZoho() { $('zohoBtn').disabled = false; $('zohoBtn').textContent = 'Enviar para aprobación'; mensajeZoho(''); }
+$('zohoNro').addEventListener('input', function () { this.value = this.value.replace(/\D/g, ''); reiniciarZoho(); });
 
-async function generarPDF() {
-  const b = calcularPresupuesto();
-  const [jsPDF, logo] = await Promise.all([cargarPDF(), logoComoPNG()]);
-  const doc = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
-  const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight();
-  const iva = conIva ? 'c/IVA' : 's/IVA';
-  const $$ = n => '$ ' + Math.round(n).toLocaleString('es-AR');
-
-  // Encabezado negro con logo y línea amarilla
-  doc.setFillColor(0, 0, 0); doc.rect(0, 0, W, 30, 'F');
-  doc.setFillColor(255, 209, 0); doc.rect(0, 30, W, 1.6, 'F');
-  if (logo) doc.addImage(logo, 'JPEG', 14, 9, 83, 12); else { doc.setTextColor(255, 209, 0); doc.setFontSize(18); doc.text(CONFIG.empresa, 14, 18); }
-  doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(16);
-  doc.text('PRESUPUESTO', W - 14, 15, { align: 'right' });
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(200, 200, 200);
-  doc.text('Fecha: ' + new Date().toLocaleDateString('es-AR'), W - 14, 21, { align: 'right' });
-  if (fechaLista) doc.text('Lista de precios al ' + fechaLista, W - 14, 25.5, { align: 'right' });
-
-  doc.setTextColor(63, 63, 63); doc.setFontSize(9);
-  let y0 = 39;
-  if (cliente) {
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(0, 0, 0);
-    doc.text(`Cliente: ${cliente.nombre}`, 14, y0);
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(63, 63, 63);
-    doc.text(`CUIT ${cuitFmt(cliente.cuit)}`, W - 14, y0, { align: 'right' });
-    y0 += 6;
-  }
-  doc.text(`Precios en pesos ${iva}${hayDescuento() ? ` — ${etiquetaDto().toLowerCase()} aplicada` : ''}`, 14, y0);
-
-  doc.autoTable({
-    startY: y0 + 4,
-    head: [['Código', 'Detalle', 'Cant.', `P. unitario`, `Subtotal`]],
-    body: b.items.map(i => [i.p.codigo, i.p.nombre, i.qty, i.p.precio ? $$(i.unit) : 'Consultar', i.p.precio ? $$(i.sub) : 'Consultar']),
-    theme: 'grid',
-    styles: { font: 'helvetica', fontSize: 8.5, cellPadding: 2.2, textColor: [17, 17, 17], lineColor: [226, 226, 226], lineWidth: .2 },
-    headStyles: { fillColor: [0, 0, 0], textColor: [255, 209, 0], fontStyle: 'bold' },
-    alternateRowStyles: { fillColor: [248, 248, 248] },
-    columnStyles: { 0: { cellWidth: 20 }, 2: { cellWidth: 14, halign: 'center' }, 3: { cellWidth: 28, halign: 'right' }, 4: { cellWidth: 30, halign: 'right', fontStyle: 'bold' } },
-    margin: { left: 14, right: 14 },
-  });
-
-  // Totales
-  let y = doc.lastAutoTable.finalY + 6;
-  if (y > H - 40) { doc.addPage(); y = 20; }
-  doc.setFontSize(9.5); doc.setTextColor(63, 63, 63); doc.setFont('helvetica', 'normal');
-  if (b.totalLista - b.total > 0.5) {
-    doc.text('Subtotal lista', W - 50, y, { align: 'right' }); doc.text($$(b.totalLista), W - 14, y, { align: 'right' }); y += 5.5;
-    doc.setTextColor(31, 157, 72);
-    doc.text(etiquetaDto(), W - 50, y, { align: 'right' }); doc.text('- ' + $$(b.totalLista - b.total), W - 14, y, { align: 'right' }); y += 4;
-  }
-  doc.setFillColor(255, 209, 0); doc.roundedRect(W - 90, y, 76, 11, 2, 2, 'F');
-  doc.setTextColor(0, 0, 0); doc.setFont('helvetica', 'bold'); doc.setFontSize(12);
-  doc.text(`TOTAL ${iva}`, W - 86, y + 7.3); doc.text($$(b.total), W - 17, y + 7.3, { align: 'right' });
-  if (b.sinPrecio) { doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(120); doc.text('Hay productos con precio a consultar.', W - 14, y + 16, { align: 'right' }); }
-
-  // Pie en todas las páginas
-  const pags = doc.getNumberOfPages();
-  for (let i = 1; i <= pags; i++) {
-    doc.setPage(i);
-    doc.setDrawColor(255, 209, 0); doc.setLineWidth(.6); doc.line(14, H - 16, W - 14, H - 16);
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(120);
-    doc.text('Presupuesto orientativo, no constituye oferta vinculante. Precios sujetos a confirmación y disponibilidad de stock.', 14, H - 11);
-    doc.text(`${CONFIG.empresa} · ${location.host}`, 14, H - 7);
-    doc.text(`Página ${i} de ${pags}`, W - 14, H - 7, { align: 'right' });
-  }
-  return doc;
+// 11 números = CUIT/CUIL (se controla el dígito verificador); menos = número de cliente
+function cuitValido(c) {
+  const suma = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2].reduce((t, peso, i) => t + peso * c[i], 0);
+  return (11 - suma % 11) % 11 === +c[10];
 }
 
-async function descargarPDF() {
-  if (!Object.keys(cart).length) return;
-  try { (await generarPDF()).save(nombrePDF()); }
-  catch (e) { toast('No se pudo generar el PDF. Revisá tu conexión.'); }
-}
-
-// Comparte el PDF: en el celular abre el menú "Compartir" (elegís WhatsApp y el contacto).
-// Si el navegador no puede compartir archivos, lo descarga y abre WhatsApp para adjuntarlo.
-const SHARE_LABEL = 'Compartir PDF por WhatsApp';
-let pendiente = null;   // PDF ya generado, esperando un segundo toque (iPhone)
-const setShareLabel = t => { $('shareBtn').lastChild.textContent = t; };
-
-async function compartirPDF() {
-  if (!Object.keys(cart).length) return;
-  // Segundo toque: el PDF ya está listo, se comparte en el acto
-  if (pendiente) {
-    const p = pendiente; pendiente = null; setShareLabel(SHARE_LABEL);
-    try { await navigator.share(p); } catch (e) {}
-    return;
-  }
-  const btn = $('shareBtn');
-  btn.disabled = true; setShareLabel('Generando PDF...');
+let ultimoEnviado = '';   // evita mandar dos veces el mismo presupuesto
+async function enviarAZoho(ev) {
+  ev.preventDefault();
+  const b = calcularPresupuesto(), nro = $('zohoNro').value.replace(/^0+/, ''), btn = $('zohoBtn');
+  if (!b.items.length || btn.disabled) return;
+  if (!nro) { mensajeZoho('Escribí tu número de cliente o tu CUIT/CUIL.', 'mal'); $('zohoNro').focus(); return; }
+  if (nro.length > 11 || (nro.length === 11 && !cuitValido(nro))) { mensajeZoho('Revisá el CUIT/CUIL: hay algún número mal.', 'mal'); $('zohoNro').focus(); return; }
+  if (b.items.length > ZOHO.maxProductos) return mensajeZoho(`Se pueden enviar hasta ${ZOHO.maxProductos} productos distintos por presupuesto.`, 'mal');
+  // nro^descuento^iva^total^codigo~cantidad~detalle|...
+  const limpio = t => t.replace(/[\^~|<>]/g, ' ').slice(0, 100).trim();
+  const datos = [nro, r2(dto), conIva ? 'si' : 'no', r2(b.total),
+    b.items.map(i => [i.p.codigo, i.qty, limpio(i.p.nombre) || '-'].join('~')).join('|')].join('^');
+  if (datos === ultimoEnviado) return mensajeZoho('Este presupuesto ya lo enviaste.', 'ok');
+  btn.disabled = true; btn.textContent = 'Enviando...'; mensajeZoho('');
+  const fd = new FormData();
+  for (const k in ZOHO.campos) fd.append(k, ZOHO.campos[k]);
+  fd.append('NAME', (nro.length === 11 ? 'CUIT ' : 'Cliente ') + nro);
+  fd.append('COBJ9CF1', datos);
   try {
-    const doc = await generarPDF();
-    const file = new File([doc.output('blob')], nombrePDF(), { type: 'application/pdf' });
-    const b = calcularPresupuesto();
-    const texto = `Presupuesto ${CONFIG.empresa} — Total ${fmt(b.total)} ${conIva ? 'c/IVA' : 's/IVA'}`;
-    const data = { files: [file], title: nombrePDF(), text: texto };
-    setShareLabel(SHARE_LABEL);
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      try { await navigator.share(data); }
-      catch (e) {
-        if (e.name === 'NotAllowedError') { pendiente = data; setShareLabel('PDF listo — tocá para compartir'); }
-        else if (e.name !== 'AbortError') throw e;
-      }
-    } else {
-      doc.save(nombrePDF());
-      toast('PDF descargado. Adjuntalo en el chat de WhatsApp 📎');
-      setTimeout(() => open('https://wa.me/?text=' + encodeURIComponent(texto + ' (te adjunto el PDF)'), '_blank'), 800);
-    }
+    const r = await fetch(ZOHO.url, { method: 'POST', body: fd, cache: 'no-cache' });
+    const res = await r.json();
+    if (!res.success) throw Error('rechazado');
+    ultimoEnviado = datos;
+    btn.textContent = '✓ Enviado';
+    mensajeZoho('Recibimos tu presupuesto. Tu vendedor lo va a revisar y confirmar.', 'ok');
   } catch (e) {
-    setShareLabel(SHARE_LABEL);
-    toast('No se pudo generar el PDF. Revisá tu conexión.');
-  } finally {
-    btn.disabled = false;
+    btn.disabled = false; btn.textContent = 'Enviar para aprobación';
+    mensajeZoho('No se pudo enviar. Revisá tu conexión y probá de nuevo.', 'mal');
   }
-}
-function enviarAlVendedor() {
-  if (!vendedorTel || !Object.keys(cart).length) return;
-  open('https://wa.me/' + vendedorTel + '?text=' + encodeURIComponent(textoPresupuesto()), '_blank');
 }
 
 // ============================================================
@@ -970,33 +855,6 @@ async function descargarLista() {
     toast('No se pudo generar el Excel. Revisá tu conexión.');
   } finally {
     btn.disabled = false; btn.textContent = '⬇ Descargar Excel';
-  }
-}
-
-async function descargarPresupuesto() {
-  const b = calcularPresupuesto();
-  if (!b.items.length) return;
-  try {
-    const X = await cargarXLSX();
-    const iva = conIva ? 'c/IVA' : 's/IVA';
-    const filas = [
-      [`Presupuesto — ${CONFIG.empresa}`],
-      [`Fecha: ${new Date().toLocaleDateString('es-AR')}`, '', '', `Precios ${iva}`, hayDescuento() ? etiquetaDto() : ''],
-      cliente ? [`Cliente: ${cliente.nombre}`, `CUIT ${cuitFmt(cliente.cuit)}`] : [],
-      [],
-      ['Código', 'Detalle', 'Cantidad', `Precio unitario ${iva}`, `Subtotal ${iva}`],
-      ...b.items.map(i => [i.p.codigo, i.p.nombre, i.qty, i.p.precio ? r2(i.unit) : 'Consultar', i.p.precio ? r2(i.sub) : 'Consultar']),
-      [],
-    ];
-    if (b.totalLista - b.total > 0.5) filas.push(['', '', '', 'Subtotal lista', r2(b.totalLista)], ['', '', '', etiquetaDto(), -r2(b.totalLista - b.total)]);
-    filas.push(['', '', '', 'TOTAL', r2(b.total)], [], ['Presupuesto orientativo. Precios sujetos a confirmación y disponibilidad de stock.']);
-    const ws = X.utils.aoa_to_sheet(filas);
-    ws['!cols'] = [{ wch: 10 }, { wch: 55 }, { wch: 10 }, { wch: 22 }, { wch: 18 }];
-    const wb = X.utils.book_new();
-    X.utils.book_append_sheet(wb, ws, 'Presupuesto');
-    X.writeFile(wb, `Presupuesto Ambito ${fechaArchivo()}.xlsx`);
-  } catch (e) {
-    toast('No se pudo generar el Excel. Revisá tu conexión.');
   }
 }
 
