@@ -812,74 +812,109 @@ function cargarExcelJS() {
   return excelLib;
 }
 
-async function generarExcelProtegido() {
+// Mismo diseño que tenía el PDF. protegido = pide clave para modificarlo
+async function generarExcel(protegido) {
   const b = calcularPresupuesto();
   const [ExcelJS, logo] = await Promise.all([cargarExcelJS(), logoComoPNG()]);
   const iva = conIva ? 'c/IVA' : 's/IVA';
+  const NEGRO = 'FF000000', AMARILLO = 'FFFFD100', BLANCO = 'FFFFFFFF', GRIS = 'FF3F3F3F', VERDE = 'FF1F9D48';
+  const PESOS = '"$" #,##0;-"$" #,##0';
+  const relleno = argb => ({ type: 'pattern', pattern: 'solid', fgColor: { argb } });
+  const letra = (size, argb, bold) => ({ name: 'Arial', size, bold: !!bold, color: { argb } });
+  const alinear = (horizontal, indent = 0) => ({ horizontal, vertical: 'middle', indent });
+  const linea = { style: 'thin', color: { argb: 'FFE2E2E2' } };
+  const raya = { style: 'medium', color: { argb: AMARILLO } };
+
   const wb = new ExcelJS.Workbook();
   wb.creator = CONFIG.empresa;
   const ws = wb.addWorksheet('Presupuesto', {
     views: [{ showGridLines: false }],
-    pageSetup: { paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0 },
+    pageSetup: {
+      paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, horizontalCentered: true,
+      margins: { left: .4, right: .4, top: .4, bottom: .6, header: .2, footer: .3 },
+    },
+    headerFooter: { oddFooter: '&R&8Página &P de &N' },
   });
-  ws.columns = [{ width: 12 }, { width: 58 }, { width: 11 }, { width: 22 }, { width: 20 }];
-  const relleno = argb => ({ type: 'pattern', pattern: 'solid', fgColor: { argb } });
-  const NEGRO = 'FF000000', AMARILLO = 'FFFFD100', PESOS = '"$" #,##0.00';
-  const linea = { style: 'thin', color: { argb: 'FFE2E2E2' } };
-  const borde = { top: linea, left: linea, bottom: linea, right: linea };
+  ws.columns = [{ width: 13 }, { width: 60 }, { width: 10 }, { width: 19 }, { width: 21 }];
+  // Agrega una fila de alto fijo; celdas = { columna: [valor, fuente, alineación] }
+  const fila = (alto, celdas = {}) => {
+    const f = ws.addRow([]); f.height = alto;
+    for (const c in celdas) {
+      const [v, fuente, al] = celdas[c], x = f.getCell(+c);
+      x.value = v; x.font = fuente; x.alignment = al || alinear('left');
+    }
+    return f;
+  };
 
-  // Encabezado negro con logo
-  const enc = ws.addRow(['', '', '', '', 'PRESUPUESTO']);
-  enc.height = 48;
-  for (let c = 1; c <= 5; c++) {
-    enc.getCell(c).fill = relleno(NEGRO);
-    enc.getCell(c).border = { bottom: { style: 'thick', color: { argb: AMARILLO } } };
-  }
-  enc.getCell(5).font = { bold: true, size: 14, color: { argb: 'FFFFFFFF' } };
-  enc.getCell(5).alignment = { horizontal: 'right', vertical: 'middle' };
-  if (logo) ws.addImage(wb.addImage({ base64: logo, extension: 'jpeg' }), { tl: { col: 0.15, row: 0.25 }, ext: { width: 235, height: 34 } });
-  else { enc.getCell(1).value = CONFIG.empresa; enc.getCell(1).font = { bold: true, size: 14, color: { argb: AMARILLO } }; }
+  // Encabezado negro con logo, datos a la derecha y línea amarilla
+  const der = alinear('right', 1), clarito = letra(9, 'FFC8C8C8');
+  const encabezado = [
+    fila(10),
+    fila(24, { 5: ['PRESUPUESTO', letra(16, BLANCO, true), der] }),
+    fila(15, { 5: ['Fecha: ' + new Date().toLocaleDateString('es-AR'), clarito, der] }),
+    fila(15, { 5: [fechaLista ? 'Lista de precios al ' + fechaLista : '', clarito, der] }),
+    fila(8),
+  ];
+  for (const f of encabezado) for (let c = 1; c <= 5; c++) f.getCell(c).fill = relleno(NEGRO);
+  const amarilla = fila(4);
+  for (let c = 1; c <= 5; c++) amarilla.getCell(c).fill = relleno(AMARILLO);
+  if (logo) ws.addImage(wb.addImage({ base64: logo, extension: 'jpeg' }), { tl: { nativeCol: 0, nativeColOff: 130000, nativeRow: 1, nativeRowOff: 108000 }, ext: { width: 318, height: 46 }, editAs: 'absolute' });
+  else { const c = encabezado[1].getCell(1); c.value = CONFIG.empresa; c.font = letra(16, AMARILLO, true); }
 
-  ws.addRow(['Fecha: ' + new Date().toLocaleDateString('es-AR') + (fechaLista ? ' — Lista de precios al ' + fechaLista : '')]);
-  if (cliente) ws.addRow([`Cliente: ${cliente.nombre} — CUIT ${cuitFmt(cliente.cuit)}`]).font = { bold: true };
-  ws.addRow([`Precios en pesos ${iva}${hayDescuento() ? ` — ${etiquetaDto().toLowerCase()}` : ''}`]);
-  ws.addRow([]);
-
-  const cab = ws.addRow(['Código', 'Detalle', 'Cantidad', `Precio unitario ${iva}`, `Subtotal ${iva}`]);
-  cab.eachCell((c, n) => {
-    c.fill = relleno(NEGRO); c.font = { bold: true, color: { argb: AMARILLO } };
-    c.alignment = { horizontal: n < 3 ? 'left' : n === 3 ? 'center' : 'right' };
+  // Cliente y condiciones
+  fila(10);
+  if (cliente) fila(18, {
+    1: [`Cliente: ${cliente.nombre}`, letra(11, NEGRO, true)],
+    5: [`CUIT ${cuitFmt(cliente.cuit)}`, letra(9, GRIS), alinear('right')],
   });
+  fila(16, { 1: [`Precios en pesos ${iva}${hayDescuento() ? ` — ${etiquetaDto().toLowerCase()}` : ''}`, letra(9, GRIS)] });
+  fila(6);
+
+  // Tabla
+  const alin = [null, alinear('left', 1), alinear('left', 1), alinear('center'), alinear('right', 1), alinear('right', 1)];
+  const cab = fila(22);
+  ['Código', 'Detalle', 'Cant.', 'P. unitario', 'Subtotal'].forEach((t, k) => {
+    const c = cab.getCell(k + 1);
+    c.value = t; c.fill = relleno(NEGRO); c.font = letra(10, AMARILLO, true); c.alignment = alin[k + 1];
+  });
+  ws.pageSetup.printTitlesRow = `${cab.number}:${cab.number}`;
   b.items.forEach((i, k) => {
     const hay = i.p.precio;
-    const f = ws.addRow([i.p.codigo, i.p.nombre, i.qty, hay ? r2(i.unit) : 'Consultar', hay ? r2(i.sub) : 'Consultar']);
-    f.eachCell((c, n) => {
-      c.border = borde;
+    const f = fila(i.p.nombre.length > 58 ? 31 : 20);
+    [i.p.codigo, i.p.nombre, i.qty, hay ? r2(i.unit) : 'Consultar', hay ? r2(i.sub) : 'Consultar'].forEach((v, n) => {
+      const c = f.getCell(n + 1);
+      c.value = v; c.font = letra(10, 'FF111111', n === 4);
+      c.alignment = n === 1 ? { ...alin[2], wrapText: true } : alin[n + 1];
+      c.border = { top: linea, left: linea, bottom: linea, right: linea };
       if (k % 2) c.fill = relleno('FFF8F8F8');
-      c.alignment = { vertical: 'middle', wrapText: n === 2, horizontal: n < 3 ? 'left' : n === 3 ? 'center' : 'right' };
-      if (n > 3) c.numFmt = PESOS;
+      if (n > 2) c.numFmt = PESOS;
     });
-    f.getCell(5).font = { bold: true };
   });
-  ws.addRow([]);
-  const total = (t, n, fuente, fondo) => {
-    const f = ws.addRow(['', '', '', t, r2(n)]);
-    for (const c of [f.getCell(4), f.getCell(5)]) { c.font = fuente; c.alignment = { horizontal: 'right', vertical: 'middle' }; if (fondo) c.fill = relleno(fondo); }
+
+  // Totales
+  fila(10);
+  const total = (alto, t, n, fuente) => {
+    const f = fila(alto, { 4: [t, fuente, alinear('right', 1)], 5: [r2(n), fuente, alinear('right', 1)] });
     f.getCell(5).numFmt = PESOS;
     return f;
   };
   if (b.totalLista - b.total > 0.5) {
-    total('Subtotal lista', b.totalLista, {});
-    total(etiquetaDto(), -(b.totalLista - b.total), { color: { argb: 'FF1F9D48' } });
+    total(17, 'Subtotal lista', b.totalLista, letra(10, GRIS));
+    total(17, etiquetaDto(), -(b.totalLista - b.total), letra(10, VERDE));
+    fila(5);
   }
-  total(`TOTAL ${iva}`, b.total, { bold: true, size: 13 }, AMARILLO).height = 24;
-  const gris = { size: 9, color: { argb: 'FF787878' } };
-  ws.addRow([]);
-  if (b.sinPrecio) ws.addRow(['Hay productos con precio a consultar.']).font = gris;
-  ws.addRow(['Presupuesto orientativo, no constituye oferta vinculante. Precios sujetos a confirmación y disponibilidad de stock.']).font = gris;
-  ws.addRow([`${CONFIG.empresa} · ${location.host}`]).font = gris;
+  const t = total(30, `TOTAL ${iva}`, b.total, letra(13, NEGRO, true));
+  t.getCell(4).alignment = alinear('left', 1);
+  for (const c of [4, 5]) t.getCell(c).fill = relleno(AMARILLO);
+  if (b.sinPrecio) fila(16, { 5: ['Hay productos con precio a consultar.', letra(8, 'FF787878'), alinear('right')] });
 
-  ws.sheetProtection = { ...PROTECCION };
+  // Pie con línea amarilla
+  const antes = fila(20);
+  for (let c = 1; c <= 5; c++) antes.getCell(c).border = { bottom: raya };
+  fila(16, { 1: ['Presupuesto orientativo, no constituye oferta vinculante. Precios sujetos a confirmación y disponibilidad de stock.', letra(8, 'FF787878')] });
+  fila(13, { 1: [`${CONFIG.empresa} · ${location.host}`, letra(8, 'FF787878')] });
+
+  if (protegido) ws.sheetProtection = { ...PROTECCION };
   return new File([await wb.xlsx.writeBuffer()], nombreExcel(), { type: MIME_XLSX });
 }
 
@@ -916,7 +951,7 @@ async function compartirExcel() {
   btn.disabled = true; setShareLabel('Generando Excel...');
   try {
     const b = calcularPresupuesto();
-    const file = await generarExcelProtegido();
+    const file = await generarExcel(true);
     const data = { files: [file], title: file.name, text: `Presupuesto ${CONFIG.empresa} — Total ${fmt(b.total)} ${conIva ? 'c/IVA' : 's/IVA'}` };
     setShareLabel(SHARE_LABEL);
     if (!puedeCompartir(file)) return descargarYAbrirWhatsApp(data);
@@ -988,30 +1023,9 @@ async function descargarLista() {
 }
 
 async function descargarPresupuesto() {
-  const b = calcularPresupuesto();
-  if (!b.items.length) return;
-  try {
-    const X = await cargarXLSX();
-    const iva = conIva ? 'c/IVA' : 's/IVA';
-    const filas = [
-      [`Presupuesto — ${CONFIG.empresa}`],
-      [`Fecha: ${new Date().toLocaleDateString('es-AR')}`, '', '', `Precios ${iva}`, hayDescuento() ? etiquetaDto() : ''],
-      cliente ? [`Cliente: ${cliente.nombre}`, `CUIT ${cuitFmt(cliente.cuit)}`] : [],
-      [],
-      ['Código', 'Detalle', 'Cantidad', `Precio unitario ${iva}`, `Subtotal ${iva}`],
-      ...b.items.map(i => [i.p.codigo, i.p.nombre, i.qty, i.p.precio ? r2(i.unit) : 'Consultar', i.p.precio ? r2(i.sub) : 'Consultar']),
-      [],
-    ];
-    if (b.totalLista - b.total > 0.5) filas.push(['', '', '', 'Subtotal lista', r2(b.totalLista)], ['', '', '', etiquetaDto(), -r2(b.totalLista - b.total)]);
-    filas.push(['', '', '', 'TOTAL', r2(b.total)], [], ['Presupuesto orientativo. Precios sujetos a confirmación y disponibilidad de stock.']);
-    const ws = X.utils.aoa_to_sheet(filas);
-    ws['!cols'] = [{ wch: 10 }, { wch: 55 }, { wch: 10 }, { wch: 22 }, { wch: 18 }];
-    const wb = X.utils.book_new();
-    X.utils.book_append_sheet(wb, ws, 'Presupuesto');
-    X.writeFile(wb, `Presupuesto Ambito ${fechaArchivo()}.xlsx`);
-  } catch (e) {
-    toast('No se pudo generar el Excel. Revisá tu conexión.');
-  }
+  if (!Object.keys(cart).length) return;
+  try { bajarArchivo(await generarExcel(false)); }
+  catch (e) { toast('No se pudo generar el Excel. Revisá tu conexión.'); }
 }
 
 // ============================================================
