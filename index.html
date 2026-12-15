@@ -123,8 +123,7 @@
   .empty p { font-size:13px; line-height:1.6; }
   .loading { text-align:center; padding:40px 20px; color:var(--text3); font-size:13px; font-weight:600; }
 
-  /* bottom alto para no quedar tapado por el cartel "Powered by Netlify" */
-  .fab-group { position:fixed; bottom:84px; right:16px; display:flex; align-items:center; gap:10px; z-index:200; }
+  .fab-group { position:fixed; bottom:20px; right:16px; display:flex; align-items:center; gap:10px; z-index:200; }
   .fab, .fab-wa, .fab-cart { border:none; border-radius:50%; color:#fff; cursor:pointer; display:none; align-items:center; justify-content:center; transition:transform .15s; padding:0; }
   .fab:active, .fab-wa:active, .fab-cart:active { transform:scale(.9); }
   .fab { background:#000; color:var(--amarillo); width:44px; height:44px; font-size:20px; font-weight:700; box-shadow:0 4px 16px rgba(0,0,0,.3); }
@@ -352,10 +351,7 @@
 const CONFIG = {
   empresa: 'Ámbito División Empresas',         // nombre que aparece en el header y en WhatsApp
   logo: 'logo.svg',                   // si queda vacío se muestra el nombre en texto
-  // Catálogo: siempre se lee de GitHub, que publica los precios nuevos gratis y sin límite
-  // (cada publicación en Netlify gasta créditos). Si GitHub no responde, usa la copia del sitio.
-  datosGitHub: 'https://ambitodivisionempresa.github.io/productos.json',
-  datos: 'productos.json',
+  datos: 'productos.json',            // catálogo
   vendedores: 'vendedores.txt',       // CODIGO,TELEFONO por línea
   iva: 1.21,
   preciosConIva: false,               // ¿la columna PRECIO del Excel ya incluye IVA? true = sí, false = no
@@ -515,10 +511,8 @@ document.title = CONFIG.empresa + ' — Lista de Precios Mayoristas';
 // ============================================================
 // Datos
 // ============================================================
-const bajarCatalogo = url => fetch(url + '?r=2', { cache: 'no-cache' }).then(r => r.ok ? r.json() : Promise.reject());
-(location.origin === new URL(CONFIG.datosGitHub).origin
-  ? bajarCatalogo(CONFIG.datos)
-  : bajarCatalogo(CONFIG.datosGitHub).catch(() => bajarCatalogo(CONFIG.datos)))
+fetch(CONFIG.datos + '?r=2', { cache: 'no-cache' })
+  .then(r => r.ok ? r.json() : Promise.reject())
   .then(data => {
     fechaLista = data.fecha || '';
     if (data.fecha) $('dateBadge').textContent = 'Lista al ' + data.fecha; else $('dateBadge').remove();

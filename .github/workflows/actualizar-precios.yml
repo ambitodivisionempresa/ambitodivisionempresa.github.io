@@ -16,7 +16,7 @@ concurrency: actualizar-precios
 
 jobs:
   actualizar:
-    # En el repositorio espejo (santirecio93) no corre: la página lee los precios de este.
+    # Solo corre en el repositorio de la empresa, no en copias de otras personas.
     if: github.repository_owner == 'ambitodivisionempresa'
     runs-on: ubuntu-latest
     timeout-minutes: 10

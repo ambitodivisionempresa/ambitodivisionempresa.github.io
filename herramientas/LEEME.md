@@ -19,6 +19,6 @@
    node herramientas/clientes.js "C:\ruta\clientes.xlsx"
    ```
 
-3. Subí los cambios (`git add -A && git commit -m "Clientes" && git push`). Netlify publica solo.
+3. Subí los cambios (`git add -A && git commit -m "Clientes" && git push`). GitHub Pages publica solo.
 
 Para dar de baja a un cliente, borrá su fila y volvé a correr el paso 2. Para cambiarle la clave, borrá la clave y volvé a correrlo.

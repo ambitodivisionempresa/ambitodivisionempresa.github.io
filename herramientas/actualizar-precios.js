@@ -7,7 +7,7 @@
 // el precio de los productos que ya están publicados en productos.json.
 // Los códigos del CSV que no están en la página se ignoran (el CSV no trae
 // detalle, rubro ni estado). Si cambió algún precio: pone la fecha de hoy,
-// hace commit y push → GitHub Pages publica, y la página de Netlify lee de ahí.
+// hace commit y push → GitHub Pages publica solo.
 //
 // Uso manual:  node herramientas/actualizar-precios.js ["ruta al CSV"] [--sin-push]
 // ============================================================
