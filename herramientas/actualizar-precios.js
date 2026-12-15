@@ -30,14 +30,6 @@ const anotar = msg => {
   console.log(linea);
   fs.appendFileSync(log, linea + '\n');
 };
-// La página de Netlify lee los precios de GitHub, así que un cambio de precios no necesita
-// publicarse ahí (cada publicación gasta créditos). Solo se deja publicar si Netlify todavía
-// tiene la versión vieja de la página, la que no sabe leer de GitHub.
-const netlifyAlDia = () => {
-  try {
-    return execFileSync('curl', ['-sSfL', '--max-time', '30', 'https://listaambitodivisionempresa.netlify.app/'], { encoding: 'utf8' }).includes('datosGitHub');
-  } catch (e) { return false; }
-};
 const git = (...a) => execFileSync('git', a, { cwd: repo, encoding: 'utf8' }).trim();
 
 try {
@@ -71,7 +63,7 @@ try {
 
   git('pull', '-q', '--rebase', '--autostash', 'origin', 'main');
   git('add', 'productos.json');
-  git('commit', '-q', '-m', `${resumen}${netlifyAlDia() ? ' [skip netlify]' : ''}\n\nActualización automática.`);
+  git('commit', '-q', '-m', `${resumen}\n\nActualización automática.`);
   git('push', '-q', 'origin', 'main');
   anotar(`${resumen} · ${sinPrecio} productos de la página no figuran en el CSV · publicado`);
 } catch (e) {

@@ -1,0 +1,29 @@
+# Solo corre en el repositorio espejo (santirecio93/AMBITO-DIVISION-EMPRESA), el que está
+# conectado a Netlify. Netlify se quedó sin créditos hasta el 24/12/2026: desde el 25, si
+# todavía muestra la versión vieja de la página, hace un commit vacío para que la publique.
+# Cuando Netlify ya tiene la página nueva, no hace nada más.
+name: Publicar en Netlify
+
+on:
+  schedule:
+    - cron: '23 12,16 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publicar:
+    if: github.repository == 'santirecio93/AMBITO-DIVISION-EMPRESA'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          if [ "$(date +%Y%m%d)" -lt 20261225 ]; then echo "Netlify sin créditos hasta el 25/12"; exit 0; fi
+          curl -sSfL https://listaambitodivisionempresa.netlify.app/ -o /tmp/n.html
+          if grep -q 'https://ambitodivisionempresa.github.io/productos.json' /tmp/n.html; then echo "Netlify ya está al día"; exit 0; fi
+          git config user.name "Actualización automática"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --allow-empty -m "Publicar la página nueva en Netlify"
+          git push
